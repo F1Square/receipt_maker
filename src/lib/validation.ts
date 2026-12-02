@@ -18,7 +18,7 @@ export function sanitizeAddress(value: string): string {
   return value.replace(/[^A-Za-z0-9\u0900-\u097F .,'\-/#&()]/g, "");
 }
 
-/** Alphanumeric uppercase (GSTIN / PAN / IFSC / HSN). */
+/** Alphanumeric uppercase identifiers. */
 export function sanitizeAlphanumeric(value: string, upper = true): string {
   const cleaned = value.replace(/[^A-Za-z0-9]/g, "");
   return upper ? cleaned.toUpperCase() : cleaned;
@@ -81,15 +81,22 @@ export function isGstin(value: string): boolean {
   );
 }
 
-/** PAN: ABCDE1234F */
-export function isPan(value: string): boolean {
-  return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.trim().toUpperCase());
+/** GST/MSME identifiers may include hyphens (for example UDYAM-GJ-22-1234567). */
+export function sanitizeRegistrationNumber(value: string): string {
+  return value.replace(/[^A-Za-z0-9-]/g, "").toUpperCase();
 }
 
-export function isGstinOrPan(value: string): boolean {
-  const v = value.trim().toUpperCase();
-  if (!v) return true; // optional on customer
-  return isGstin(v) || isPan(v);
+export function validateFinalAmount(value: unknown): string | null {
+  if (value === undefined || value === "") return null;
+  if (
+    typeof value !== "string" ||
+    !/^\d+(?:\.\d{0,2})?$/.test(value) ||
+    !Number.isFinite(Number(value)) ||
+    Number(value) < 0
+  ) {
+    return "Final amount must be a non-negative amount with up to 2 decimal places.";
+  }
+  return null;
 }
 
 /**
@@ -174,7 +181,7 @@ export function validateSettings(settings: {
     validateTextRequired("Business name", settings.business.name) ||
     validateTextRequired("Business address", settings.business.address) ||
     validateIndianPhone("Business contact no", settings.business.contactNo) ||
-    (!gstPan ? "GST / PAN is required." : null) ||
+    (!gstPan ? "GST / MSME is required." : null) ||
     validateTextRequired("Bank name", settings.bank.bankName) ||
     validateTextRequired(
       "Account holder name",
@@ -199,8 +206,8 @@ export function validateInvoiceTo(invoiceTo: {
   return (
     validateTextRequired("Customer name", invoiceTo.name) ||
     validateTextRequired("Customer address", invoiceTo.address) ||
-    (!isGstinOrPan(invoiceTo.gstinPan)
-      ? "GSTIN / PAN format is invalid."
+    (invoiceTo.gstinPan.trim() && !/^[A-Za-z0-9-]+$/.test(invoiceTo.gstinPan.trim())
+      ? "GST / MSME must contain letters, digits, or hyphens."
       : null) ||
     validateIndianPhone("Customer contact no", invoiceTo.contactNo, false)
   );
@@ -209,19 +216,10 @@ export function validateInvoiceTo(invoiceTo: {
 export function validateInvoiceMeta(invoice: {
   invoiceDate: string;
   invoiceNo: string;
-  challanDate: string;
-  challanNo: string;
   state: string;
 }): string | null {
   if (!invoice.invoiceDate) return "Invoice date is required.";
-  const invoiceNoError = validateDigitsRequired(
-    "Invoice no",
-    invoice.invoiceNo,
-  );
-  if (invoiceNoError) return invoiceNoError;
-  if (invoice.challanNo.trim() && !isDigitsOnly(invoice.challanNo)) {
-    return "Challan no must contain digits only.";
-  }
+  if (!invoice.invoiceNo.trim()) return "Invoice no is required.";
   return validateTextRequired("State", invoice.state);
 }
 

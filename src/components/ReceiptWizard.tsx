@@ -33,6 +33,7 @@ import {
   formatIndianPhoneDisplay,
   sanitizeDecimal,
   sanitizeGoodsDescription,
+  validateFinalAmount,
   validateGoods,
   validateInvoiceMeta,
   validateInvoiceTo,
@@ -91,7 +92,10 @@ export function ReceiptWizard() {
     saveDraft(draft);
   }, [draft, hydrated]);
 
-  const totals = useMemo(() => computeTotals(draft.goods), [draft.goods]);
+  const totals = useMemo(
+    () => computeTotals(draft.goods, draft.finalAmount),
+    [draft.goods, draft.finalAmount],
+  );
   const profileError = validateSettings(settings);
   const profileReady = !profileError;
 
@@ -194,7 +198,7 @@ export function ReceiptWizard() {
 
   function downloadPdf() {
     const message =
-      validateStep(0) || validateStep(1) || validateStep(2) || null;
+      validateStep(0) || validateStep(1) || validateStep(2) || validateFinalAmount(draft.finalAmount);
     if (message) {
       setError(message);
       return;
@@ -353,14 +357,14 @@ export function ReceiptWizard() {
                   />
                 </div>
                 <FormField
-                  label="GSTIN / PAN"
+                  label="GST / MSME"
                   name="customerGstinPan"
-                  mode="alphanumeric"
+                  mode="registration"
                   value={draft.invoiceTo.gstinPan}
                   onChange={(v) => updateInvoiceTo("gstinPan", v)}
-                  placeholder="GSTIN or PAN"
-                  hint="Optional · valid GSTIN (15) or PAN (10)"
-                  maxLength={15}
+                  placeholder="GSTIN or MSME number"
+                  hint="Optional · GSTIN or MSME registration number"
+                  maxLength={30}
                 />
                 <FormField
                   label="Contact no"
@@ -388,30 +392,13 @@ export function ReceiptWizard() {
                 <FormField
                   label="Invoice no"
                   name="invoiceNo"
-                  mode="digits"
+                  mode="free"
                   value={draft.invoice.invoiceNo}
                   onChange={(v) => updateInvoice("invoiceNo", v)}
-                  placeholder="7"
-                  hint="Digits only"
-                  maxLength={12}
+                  placeholder="INV-2026/001"
+                  hint="Letters, numbers, and separators allowed"
+                  maxLength={30}
                   required
-                />
-                <FormField
-                  label="Challan date"
-                  name="challanDate"
-                  type="date"
-                  value={draft.invoice.challanDate}
-                  onChange={(v) => updateInvoice("challanDate", v)}
-                />
-                <FormField
-                  label="Challan no"
-                  name="challanNo"
-                  mode="digits"
-                  value={draft.invoice.challanNo}
-                  onChange={(v) => updateInvoice("challanNo", v)}
-                  placeholder="7"
-                  hint="Digits only"
-                  maxLength={12}
                 />
                 <FormField
                   label="State"
@@ -542,7 +529,7 @@ export function ReceiptWizard() {
                   <ReviewBlock title="Invoice To">
                     <p className="font-semibold">{draft.invoiceTo.name}</p>
                     <p>{draft.invoiceTo.address}</p>
-                    <p>GSTIN/PAN: {draft.invoiceTo.gstinPan || "—"}</p>
+                    <p>GST/MSME: {draft.invoiceTo.gstinPan || "—"}</p>
                     <p>Contact: {draft.invoiceTo.contactNo || "—"}</p>
                   </ReviewBlock>
                   <ReviewBlock title="Invoice details">
@@ -551,11 +538,6 @@ export function ReceiptWizard() {
                       {formatInvoiceDate(draft.invoice.invoiceDate)}
                     </p>
                     <p>Invoice No: {draft.invoice.invoiceNo}</p>
-                    <p>
-                      Challan Date:{" "}
-                      {formatInvoiceDate(draft.invoice.challanDate)}
-                    </p>
-                    <p>Challan No: {draft.invoice.challanNo || "—"}</p>
                     <p>State: {draft.invoice.state}</p>
                   </ReviewBlock>
                 </div>
@@ -589,7 +571,7 @@ export function ReceiptWizard() {
                     <p className="font-semibold">{settings.business.name}</p>
                     <p>{settings.business.address}</p>
                     <p>Contact: {settings.business.contactNo}</p>
-                    <p>GST / PAN: {settings.business.gstin}</p>
+                    <p>GST / MSME: {settings.business.gstin}</p>
                     <button
                       type="button"
                       onClick={() => setSettingsOpen(true)}
@@ -664,7 +646,11 @@ export function ReceiptWizard() {
           </div>
         </section>
 
-        <TotalsPanel totals={totals} />
+        <TotalsPanel
+          totals={totals}
+          finalAmount={draft.finalAmount}
+          onFinalAmountChange={(finalAmount) => setDraft((prev) => ({ ...prev, finalAmount }))}
+        />
       </div>
 
       <SettingsPanel

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { generateInvoicePdf } from "@/lib/generateInvoicePdf";
 import type { ReceiptData } from "@/lib/types";
 import {
+  validateFinalAmount,
   validateGoods,
   validateInvoiceMeta,
   validateInvoiceTo,
@@ -41,7 +42,8 @@ export async function POST(request: Request) {
     const invoiceError =
       validateInvoiceTo(body.invoiceTo) ||
       validateInvoiceMeta(body.invoice) ||
-      validateGoods(body.goods);
+      validateGoods(body.goods) ||
+      validateFinalAmount(body.finalAmount);
     if (invoiceError) {
       return NextResponse.json({ error: invoiceError }, { status: 400 });
     }

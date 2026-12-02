@@ -148,14 +148,14 @@ export function SettingsPanel({
                 required
               />
               <FormField
-                label="GST / PAN"
+                label="GST / MSME"
                 name="businessGstPan"
-                mode="alphanumeric"
+                mode="registration"
                 value={draft.business.gstin}
                 onChange={(v) => updateBusiness("gstin", v)}
-                placeholder="GSTIN or PAN"
+                placeholder="GSTIN or MSME number"
                 hint="Mandatory · no format check"
-                maxLength={20}
+                maxLength={30}
                 required
               />
             </div>

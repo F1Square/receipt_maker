@@ -70,6 +70,7 @@ export function loadDraft(): InvoiceDraft {
   const legacy = readJson<ReceiptData>(LEGACY_STORAGE_KEY);
   if (legacy) {
     const migrated: InvoiceDraft = {
+      finalAmount: "",
       invoiceTo: { ...emptyDraft().invoiceTo, ...legacy.invoiceTo },
       invoice: { ...emptyDraft().invoice, ...legacy.invoice },
       goods:

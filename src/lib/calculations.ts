@@ -1,4 +1,3 @@
-import { CGST_RATE, SGST_RATE } from "./constants";
 import type { GoodsLine, InvoiceTotals } from "./types";
 
 /** Round to 2 decimal places using cents to avoid float drift. */
@@ -16,26 +15,17 @@ function toNumber(value: string | number): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export function computeTotals(goods: GoodsLine[]): InvoiceTotals {
+export function computeTotals(goods: GoodsLine[], finalAmountOverride = ""): InvoiceTotals {
   const lineAmounts = goods.map((g) =>
     lineAmount(toNumber(g.qty), toNumber(g.rate)),
   );
   const subTotal = round2(lineAmounts.reduce((sum, amount) => sum + amount, 0));
-  const sgst = round2(subTotal * SGST_RATE);
-  const cgst = round2(subTotal * CGST_RATE);
-  // Matches demo label: tax total shown as "Taxable Amount"
-  const taxableAmount = round2(sgst + cgst);
-  const rawFinal = round2(subTotal + sgst + cgst);
-  // Round to nearest whole rupee (same idea as the demo invoice).
-  const finalAmount = Math.round(rawFinal);
-  const roundingOff = round2(finalAmount - rawFinal);
+  const finalAmount = finalAmountOverride.trim() === ""
+    ? subTotal
+    : round2(toNumber(finalAmountOverride));
 
   return {
     subTotal,
-    sgst,
-    cgst,
-    taxableAmount,
-    roundingOff,
     finalAmount,
     lineAmounts,
   };

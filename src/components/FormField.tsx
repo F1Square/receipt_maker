@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  sanitizeRegistrationNumber,
   sanitizeAddress,
   sanitizeAlphanumeric,
   sanitizeDecimal,
@@ -15,6 +16,7 @@ export type FieldMode =
   | "phone"
   | "digits"
   | "decimal"
+  | "registration"
   | "alphanumeric"
   | "ifsc"
   | "free";
@@ -46,6 +48,8 @@ function applyMode(mode: FieldMode, raw: string): string {
       return raw.replace(/\D/g, "");
     case "decimal":
       return sanitizeDecimal(raw);
+    case "registration":
+      return sanitizeRegistrationNumber(raw);
     case "alphanumeric":
       return sanitizeAlphanumeric(raw);
     case "ifsc":

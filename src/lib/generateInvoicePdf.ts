@@ -1,6 +1,6 @@
 import path from "path";
 import PDFDocument from "pdfkit";
-import { JURISDICTION_LINE, TERMS_AND_CONDITIONS } from "./constants";
+import { TERMS_AND_CONDITIONS } from "./constants";
 import {
   formatAmount,
   formatInr,
@@ -76,7 +76,7 @@ function text(
 }
 
 export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
-  const totals = computeTotals(data.goods);
+  const totals = computeTotals(data.goods, data.finalAmount);
   const L = LAYOUT;
   const width = L.right - L.left;
 
@@ -119,7 +119,7 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
     align: "right",
   });
 
-  // Fixed header rhythm (matches demo): name → address → contact/GST-PAN, all above the rule.
+  // Fixed header rhythm (matches demo): name → address → contact/GST/MSME, all above the rule.
   const headerInnerLeft = L.left + 16;
   const headerInnerWidth = width - 32;
 
@@ -145,7 +145,7 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
 
   const contact = formatIndianPhoneDisplay(data.business.contactNo || "");
   const gstPan = (data.business.gstin || "").trim().toUpperCase();
-  const contactGstLine = `Contact No. : ${contact}    GST / PAN : ${gstPan}`;
+  const contactGstLine = `Contact No. : ${contact}    GST / MSME : ${gstPan}`;
   text(doc, contactGstLine, headerInnerLeft, L.top + 44, headerInnerWidth, {
     align: "center",
     height: 10,
@@ -166,7 +166,7 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
   const leftFields: Array<[string, string, number]> = [
     ["Name :", data.invoiceTo.name, L.metaTitleBottom + 4],
     ["Address :", data.invoiceTo.address, L.metaTitleBottom + 16],
-    ["GSTIN / PAN :", data.invoiceTo.gstinPan, L.metaTitleBottom + 40],
+    ["GST / MSME :", data.invoiceTo.gstinPan, L.metaTitleBottom + 40],
     ["Contact No. :", data.invoiceTo.contactNo, L.metaTitleBottom + 52],
   ];
 
@@ -180,11 +180,12 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
     });
   });
 
+  // Keep the former challan slots empty so the metadata band stays unchanged.
   const rightFields: Array<[string, string]> = [
     ["Invoice Date :", formatInvoiceDate(data.invoice.invoiceDate, "")],
     ["Invoice No. :", data.invoice.invoiceNo],
-    ["Challan Date :", formatInvoiceDate(data.invoice.challanDate, "")],
-    ["Challan No. :", data.invoice.challanNo],
+    ["", ""],
+    ["", ""],
     ["State :", data.invoice.state],
   ];
 
@@ -194,6 +195,7 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
     text(doc, label, L.metaMid + 6, y, 78);
     text(doc, value, L.metaMid + 84, y, L.right - L.metaMid - 90, {
       align: "right",
+      height: label === "Invoice No. :" ? 33 : 11,
     });
   });
 
@@ -305,13 +307,13 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
   hLine(doc, L.left, L.cols.qty, L.bankBottom);
   hLine(doc, L.left, L.cols.qty, L.termsTitleBottom);
 
-  // Totals rows (aligned under Qty/Rate/Amount)
+  // Preserve the existing grid and final-amount position; removed totals stay blank.
   const totalsRows: Array<[string, string]> = [
     ["Sub Total", money(totals.subTotal)],
-    ["SGST 2.50%", money(totals.sgst)],
-    ["CGST 2.50%", money(totals.cgst)],
-    ["Taxable Amount", money(totals.taxableAmount)],
-    ["Rounding Off", money(totals.roundingOff)],
+    ["", ""],
+    ["", ""],
+    ["", ""],
+    ["", ""],
     ["Final Amount", money(totals.finalAmount)],
   ];
 
@@ -389,16 +391,6 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
       L.cols.qty - L.left - 18,
     );
   });
-
-  doc.font(FONT_BOLD).fontSize(8);
-  text(
-    doc,
-    JURISDICTION_LINE,
-    L.left + 6,
-    L.bottom - 14,
-    L.cols.qty - L.left - 12,
-    { align: "center" },
-  );
 
   doc.end();
   return done;

@@ -38,10 +38,10 @@ export type InvoiceDraft = {
   invoice: {
     invoiceDate: string;
     invoiceNo: string;
-    challanDate: string;
-    challanNo: string;
     state: string;
   };
+  /** Blank uses the item subtotal; otherwise a user-entered amount. */
+  finalAmount: string;
   goods: GoodsLine[];
 };
 
@@ -49,10 +49,6 @@ export type ReceiptData = AppSettings & InvoiceDraft;
 
 export type InvoiceTotals = {
   subTotal: number;
-  sgst: number;
-  cgst: number;
-  taxableAmount: number;
-  roundingOff: number;
   finalAmount: number;
   lineAmounts: number[];
 };
@@ -100,10 +96,9 @@ export function emptyDraft(): InvoiceDraft {
     invoice: {
       invoiceDate: "",
       invoiceNo: "",
-      challanDate: "",
-      challanNo: "",
       state: "Gujarat",
     },
+    finalAmount: "",
     goods: [
       {
         id: createLineId(),
