@@ -1,3 +1,5 @@
+import { validateLogo } from "./logo";
+
 /** Strip everything except digits. */
 export function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
@@ -164,6 +166,7 @@ export function validateIndianPhone(
 
 export function validateSettings(settings: {
   business: {
+    logo?: string;
     name: string;
     address: string;
     contactNo: string;
@@ -178,6 +181,7 @@ export function validateSettings(settings: {
 }): string | null {
   const gstPan = settings.business.gstin.trim();
   return (
+    validateLogo(settings.business.logo) ||
     validateTextRequired("Business name", settings.business.name) ||
     validateTextRequired("Business address", settings.business.address) ||
     validateIndianPhone("Business contact no", settings.business.contactNo) ||

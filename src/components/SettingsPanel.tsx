@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import { MAX_LOGO_BYTES, validateLogo } from "@/lib/logo";
 import { emptySettings, type AppSettings } from "@/lib/types";
 import {
   formatIndianPhoneDisplay,
@@ -23,6 +25,7 @@ export function SettingsPanel({
 }: SettingsPanelProps) {
   const [draft, setDraft] = useState<AppSettings>(settings);
   const [error, setError] = useState("");
+  const [loadingLogo, setLoadingLogo] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -59,18 +62,54 @@ export function SettingsPanel({
       setError(message);
       return;
     }
-    onSave({
-      business: {
-        ...draft.business,
-        contactNo: formatIndianPhoneDisplay(draft.business.contactNo),
-        gstin: draft.business.gstin.trim().toUpperCase(),
-      },
-      bank: {
-        ...draft.bank,
-        ifscCode: draft.bank.ifscCode.trim().toUpperCase().slice(0, 11),
-      },
-    });
-    onClose();
+    try {
+      onSave({
+        business: {
+          ...draft.business,
+          contactNo: formatIndianPhoneDisplay(draft.business.contactNo),
+          gstin: draft.business.gstin.trim().toUpperCase(),
+        },
+        bank: {
+          ...draft.bank,
+          ifscCode: draft.bank.ifscCode.trim().toUpperCase().slice(0, 11),
+        },
+      });
+      onClose();
+    } catch {
+      setError("Could not save the profile. Browser storage may be full; try a smaller logo.");
+    }
+  }
+
+  async function uploadLogo(file: File) {
+    setError("");
+    if (!["image/png", "image/jpeg"].includes(file.type) || file.size > MAX_LOGO_BYTES) {
+      setError("Choose a PNG or JPG logo up to 1 MB.");
+      return;
+    }
+    setLoadingLogo(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      try {
+        // Normalize to PNG for reliable PDF embedding, retaining transparency.
+        const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image processing unavailable");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const logo = canvas.toDataURL("image/png");
+        const message = validateLogo(logo);
+        if (message) throw new Error(message);
+        updateBusiness("logo", logo);
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      setError("Could not read this logo. Try a smaller, valid PNG or JPG image.");
+    } finally {
+      setLoadingLogo(false);
+    }
   }
 
   return (
@@ -99,6 +138,7 @@ export function SettingsPanel({
           <button
             type="button"
             onClick={onClose}
+            disabled={loadingLogo}
             className="rounded-md px-2 py-1 text-lg leading-none text-[var(--muted)] hover:bg-white hover:text-[var(--ink)]"
             aria-label="Close settings"
           >
@@ -112,6 +152,36 @@ export function SettingsPanel({
               Business details
             </h3>
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <label htmlFor="businessLogo" className="block text-sm font-semibold text-[var(--ink)]">
+                  Firm logo (optional)
+                </label>
+                <input
+                  id="businessLogo"
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  disabled={loadingLogo}
+                  aria-describedby="logo-hint"
+                  className="block w-full text-sm text-[var(--muted)] file:mr-3 file:rounded-lg file:border file:border-[var(--line)] file:bg-white file:px-3 file:py-2 file:text-[var(--ink)]"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void uploadLogo(file);
+                  }}
+                />
+                <p id="logo-hint" className="text-xs text-[var(--muted)]">
+                  PNG or JPG, up to 1 MB. Prints on the left of the PDF header.
+                </p>
+                {loadingLogo && <p role="status" className="text-sm">Preparing logo…</p>}
+                {draft.business.logo && (
+                  <div className="flex items-center gap-4">
+                    <Image src={draft.business.logo} alt="Firm logo preview" width={140} height={80} unoptimized className="h-20 w-36 rounded-lg border border-[var(--line)] bg-white p-2 object-contain" />
+                    <button type="button" disabled={loadingLogo} onClick={() => updateBusiness("logo", "")} className="text-sm font-medium text-[var(--accent)]">
+                      Remove logo
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="sm:col-span-2">
                 <FormField
                   label="Business name"
@@ -219,6 +289,7 @@ export function SettingsPanel({
           <button
             type="button"
             onClick={() => setDraft(emptySettings())}
+            disabled={loadingLogo}
             className="rounded-lg px-4 py-2.5 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]"
           >
             Clear fields
@@ -226,6 +297,7 @@ export function SettingsPanel({
           <button
             type="button"
             onClick={onClose}
+            disabled={loadingLogo}
             className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-white"
           >
             Cancel
@@ -233,6 +305,7 @@ export function SettingsPanel({
           <button
             type="button"
             onClick={handleSave}
+            disabled={loadingLogo}
             className="rounded-lg bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[var(--accent-deep)]"
           >
             Save profile

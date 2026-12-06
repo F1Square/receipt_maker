@@ -191,8 +191,8 @@ export function ReceiptWizard() {
   }
 
   function handleSaveSettings(next: AppSettings) {
-    setSettings(next);
     saveSettings(next);
+    setSettings(next);
     setError("");
   }
 

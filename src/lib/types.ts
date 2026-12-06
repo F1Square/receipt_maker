@@ -8,6 +8,8 @@ export type GoodsLine = {
 };
 
 export type BusinessDetails = {
+  /** Optional embedded PNG/JPEG, persisted with the firm profile. */
+  logo?: string;
   name: string;
   address: string;
   contactNo: string;

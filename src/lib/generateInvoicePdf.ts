@@ -120,16 +120,25 @@ export async function generateInvoicePdf(data: ReceiptData): Promise<Buffer> {
   });
 
   // Fixed header rhythm (matches demo): name → address → contact/GST/MSME, all above the rule.
-  const headerInnerLeft = L.left + 16;
-  const headerInnerWidth = width - 32;
+  const hasLogo = Boolean(data.business.logo);
+  if (data.business.logo) {
+    // Reserve a separate left column and preserve the image's aspect ratio.
+    doc.image(Buffer.from(data.business.logo.split(",")[1], "base64"), L.left + 8, L.top + 17, {
+      fit: [70, 32],
+      align: "center",
+      valign: "center",
+    });
+  }
+  const headerInnerLeft = L.left + (hasLogo ? 88 : 16);
+  const headerInnerWidth = width - (hasLogo ? 104 : 32);
 
   doc.font(FONT_BOLD).fontSize(13);
   text(
     doc,
     (data.business.name || "BUSINESS NAME").toUpperCase(),
-    L.left + 8,
+    hasLogo ? headerInnerLeft : L.left + 8,
     L.top + 16,
-    width - 16,
+    hasLogo ? headerInnerWidth : width - 16,
     { align: "center", height: 14, ellipsis: true },
   );
 
